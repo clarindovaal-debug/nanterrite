@@ -1175,7 +1175,7 @@ function redo(){
 }
 
 // testers send what went wrong, with the state of the game, to the creator's WhatsApp
-const VER='v61';
+const VER='v62';
 // a short loading screen between the menus and the board, while the theme's pictures are fetched
 const TIPS=['O primeiro 6 faz entrar 2 peças.','Matar uma peça dá 20 casas.','Chegar ao centro dá 10 casas.','Na F e na FICHA estás seguro, menos na F do dono.','Duas peças tuas na mesma casa impedem os outros de parar lá.','Saiu par? Lanças outra vez os 2 dados.'];
 function loadThen(go){const th=cfg.board,T=THEMES[th];$('ldName').textContent=T?T.t.replace(/^\S+\s/,''):'';$('ldTip').textContent='💡 '+pick(TIPS);
@@ -1596,7 +1596,8 @@ function makeDice(THREE,CANNON){
  function grab(p){
   if(!cupIn){world.addBody(cup);cupIn=true}
   cup.position.set(p.x,HOLD,p.z);cup.velocity.setZero();jolt=0;pv={x:0,z:0};
-  D.forEach((d,k)=>{if(k>=n)return;d.b.position.set(p.x+(n>1?(k?.85:-.85):0),HOLD-HY+DS/2+.05,p.z+(k?.3:-.3));d.b.velocity.setZero()});
+  D.forEach((d,k)=>{if(k>=n)return;d.b.position.set(p.x+(n>1?(k?.85:-.85):0),HOLD-HY+DS/2+.05,p.z+(k?.3:-.3));d.b.velocity.setZero();
+   const u=Math.random(),v=Math.random()*6.2832,w=Math.random()*6.2832,a=Math.sqrt(1-u),c=Math.sqrt(u);d.b.quaternion.set(a*Math.sin(v),a*Math.cos(v),c*Math.sin(w),c*Math.cos(w));d.b.angularVelocity.set(Math.random()*4-2,Math.random()*4-2,Math.random()*4-2)});
   target={x:p.x,z:p.z};samples=[{t:performance.now(),...target}];state='hold';
  }
  function release(v){
@@ -1627,7 +1628,7 @@ function makeDice(THREE,CANNON){
  const STEP=1/240;let last=performance.now(),acc=0;
  function step(){
   if(state==='hold'&&target){
-   if(cpuPlan){const t=(performance.now()-cpuPlan.t0)/1000;target={x:limX(cpuPlan.x+Math.sin(t*22)*1.6),z:limZ(cpuPlan.z+Math.cos(t*17)*1.2)};if(t>cpuPlan.dur){const v=cpuPlan.v;cpuPlan=null;release(v);return}}
+   if(cpuPlan){const t=(performance.now()-cpuPlan.t0)/1000;const P=cpuPlan;target={x:limX(P.x+Math.sin(t*P.fx+P.px)*P.ax),z:limZ(P.z+Math.cos(t*P.fz+P.pz)*P.az)};if(t>cpuPlan.dur){const v=cpuPlan.v;cpuPlan=null;release(v);return}}
    const dx=target.x-cup.position.x,dz=target.z-cup.position.z;let vx=dx*30,vz=dz*30;const s=Math.hypot(vx,vz);if(s>40){vx*=40/s;vz*=40/s}
    // a sudden change of the hand's motion throws the dice up inside it, so they tumble and show other faces
    jolt=jolt*.92+Math.hypot(vx-pv.x,vz-pv.z)*.9;pv={x:vx,z:vz};
@@ -1667,9 +1668,10 @@ function makeDice(THREE,CANNON){
   busy(){return state==='hold'||state==='roll'||state==='weak'||state==='settle'},
   idle(){dirty=8;gen++;if(state!=='idle'){state='idle';cpuPlan=null;roller=null;cv.classList.remove('on');if(cupIn){world.removeBody(cup);cupIn=false}}},
   ready(s,nn,h){dirty=8;seat=s;human=h;state='ready';cpuPlan=null;roller=null;setN(nn);cv.classList.toggle('on',h);if(cupIn){world.removeBody(cup);cupIn=false}},
-  cpuThrow(){if(state!=='ready')return;const p=restSpot(seat,0);const st={x:limX(p.x*.75),z:limZ(p.z*.75)};grab(st);
-   const ang=Math.atan2(-st.z,-st.x)+(Math.random()-.5)*.9,sp=20+Math.random()*16;
-   cpuPlan={t0:performance.now(),x:st.x,z:st.z,dur:.5+Math.random()*.4,v:{x:Math.cos(ang)*sp,z:Math.sin(ang)*sp}}}
+  // the computer's throw: a different shake every time (place, rhythm, strength, length, direction)
+  cpuThrow(){if(state!=='ready')return;const R=(a,b)=>a+Math.random()*(b-a),p=restSpot(seat,0),f=R(.5,.9);const st={x:limX(p.x*f+R(-1.5,1.5)),z:limZ(p.z*f+R(-1.5,1.5))};grab(st);
+   const ang=Math.atan2(-st.z,-st.x)+R(-.7,.7),sp=R(18,40);
+   cpuPlan={t0:performance.now(),x:st.x,z:st.z,dur:R(.4,1.1),fx:R(12,28),fz:R(10,26),px:R(0,6.28),pz:R(0,6.28),ax:R(.7,2),az:R(.6,1.8),v:{x:Math.cos(ang)*sp,z:Math.sin(ang)*sp}}}
  };
 }
 boot();
