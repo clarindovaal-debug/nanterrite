@@ -379,7 +379,7 @@ button.ic i{font-style:normal;font-size:22px;position:absolute;left:16px}
  <div class="rc"><i class="pcI"></i><div><b>Mover</b><p>Arrasta a peça até à casa. Cada dado conta à parte, na ordem que quiseres, na mesma peça ou em peças diferentes. Tens de usar todos os números que puderes. Duas peças tuas não ficam na mesma casa enquanto tiveres número para as separar.</p></div></div>
  <div class="rc"><i data-d="6"></i><div><b>Entrar</b><p>Precisa de 6. O teu primeiro 6 entra 2 peças, a não ser que uma peça adversária já tenha passado pela tua F de entrada antes de entrares. Depois, cada 6 entra 1. Com peças em casa, o 6 é para entrar.</p></div></div>
  <div class="rc"><i data-d="22"></i><div><b>Lançar outra vez</b><p>Com 2 dados, par relança os 2 e um 6 relança 1 dado. Com 1 dado, o 6 relança. Primeiro moves, depois lanças.</p></div></div>
- <div class="rc"><i class="kI">+20</i><div><b>Matar e 20 casas</b><p>Cair numa peça de outra cor manda-a para casa e dá 20 casas para uma peça tua. Matar ao entrar não dá 20. Duas peças da mesma cor numa casa normal não deixam o adversário parar lá.</p></div></div>
+ <div class="rc"><i class="kI">+20</i><div><b>Matar e 20 casas</b><p>Cair numa peça de outra cor manda-a para casa e dá 20 casas para uma peça tua. Matar ao entrar não dá 20, nem matar na tua F de entrada quando já lá tens outra peça tua. Duas peças da mesma cor numa casa normal não deixam o adversário parar lá.</p></div></div>
  <div class="rc"><i class="fI">F</i><div><b>Fichas</b><p>F e FICHA são seguras, no máximo 2 peças. Numa ficha cheia só o dono para (na sua F de saída e na sua FICHA) e mata a peça que chegou primeiro.</p></div></div>
  <div class="rc"><i class="cI"></i><div><b>Corredor e centro</b><p>Ao passar pela tua FICHA podes entrar no corredor (I a IX e o centro) ou dar outra volta. No corredor não pode sobrar. Levar uma peça ao centro dá 10 casas.</p></div></div>
  <div class="rc"><i data-d="1"></i><div><b>Nomes dos dados</b><p>1 Pilo, 2 Duque, 3 Terno, 4 Quadra, 5 Quina, 6 Cena. 6 e 6 são Duas cenas, 4 e 4 é Dupla quadra.</p></div></div></div>
@@ -592,7 +592,9 @@ function apply(s,m){// synchronous state change; returns text
  else{p.st='track';p.a=m.dest.a}
  if(m.dest.st==='track'&&!m.kills.length&&(m.dest.a%10===0||m.dest.a%20===15))(G.fxq=G.fxq||[]).push({t:'ficha'});
  p.t=++G.stamp;
- if(m.kills.length){G.counts.push({v:20,k:'b'});txt+='Ganhou 20 casas. '}
+ // killing on your own entry F with your two pieces (one already there) is only a kill: no 20
+ const ownF=m.dest.st==='track'&&m.dest.a===START[s]&&G.pc[s].some((q,j)=>j!==m.i&&q.st==='track'&&q.a===START[s]);
+ if(m.kills.length&&!ownF){G.counts.push({v:20,k:'b'});txt+='Ganhou 20 casas. '}
  if(m.dest.st==='home'&&G.pc[s].some(q=>q.st!=='home')){G.counts.push({v:10,k:'b'});txt+='Ganhou 10 casas. '}
  return txt;
 }
@@ -1175,7 +1177,7 @@ function redo(){
 }
 
 // testers send what went wrong, with the state of the game, to the creator's WhatsApp
-const VER='v62';
+const VER='v63';
 // a short loading screen between the menus and the board, while the theme's pictures are fetched
 const TIPS=['O primeiro 6 faz entrar 2 peças.','Matar uma peça dá 20 casas.','Chegar ao centro dá 10 casas.','Na F e na FICHA estás seguro, menos na F do dono.','Duas peças tuas na mesma casa impedem os outros de parar lá.','Saiu par? Lanças outra vez os 2 dados.'];
 function loadThen(go){const th=cfg.board,T=THEMES[th];$('ldName').textContent=T?T.t.replace(/^\S+\s/,''):'';$('ldTip').textContent='💡 '+pick(TIPS);
