@@ -1177,7 +1177,7 @@ function redo(){
 }
 
 // testers send what went wrong, with the state of the game, to the creator's WhatsApp
-const VER='v63';
+const VER='v64';
 // a short loading screen between the menus and the board, while the theme's pictures are fetched
 const TIPS=['O primeiro 6 faz entrar 2 peças.','Matar uma peça dá 20 casas.','Chegar ao centro dá 10 casas.','Na F e na FICHA estás seguro, menos na F do dono.','Duas peças tuas na mesma casa impedem os outros de parar lá.','Saiu par? Lanças outra vez os 2 dados.'];
 function loadThen(go){const th=cfg.board,T=THEMES[th];$('ldName').textContent=T?T.t.replace(/^\S+\s/,''):'';$('ldTip').textContent='💡 '+pick(TIPS);
@@ -1587,7 +1587,7 @@ function makeDice(THREE,CANNON){
   wBack.position.set(0,0,-HZ);wFront.position.set(0,0,HZ);shadowFloor.scale.set(21,2*HZ,1);
   D.forEach(d=>{d.b.position.x=Math.max(-9.7,Math.min(9.7,d.b.position.x));d.b.position.z=Math.max(-HZ+.8,Math.min(HZ-.8,d.b.position.z))});
  }
- let gen=0,seat=0,n=2,human=false,state='idle',target=null,samples=[],still=0,t0=0,cpuPlan=null,jolt=0,pv={x:0,z:0},roller=null,settleT=0;
+ let keep=null,gen=0,seat=0,n=2,human=false,state='idle',target=null,samples=[],still=0,t0=0,cpuPlan=null,jolt=0,pv={x:0,z:0},roller=null,settleT=0;
  function restSpot(s,k){const[r,c]=YARD[s];const xs=(c+(c?7.4:1.6))*10,ys=yAt(r+(r?7.4:1.6));return{x:xs/10-10.5+(k?(c?-1.9:1.9):0),z:ys/10-HZ}}
  let placed=false,inWorld=[true,true];
  function setN(nn){n=nn;if(!placed){placeRest();placed=true}
@@ -1595,10 +1595,11 @@ function makeDice(THREE,CANNON){
  function placeRest(){D.forEach((d,k)=>{d.m.visible=k<n;const p={x:k?2.4:-2.4,z:k?2.6:-2.6};d.b.position.set(p.x,DS/2,p.z);d.b.velocity.setZero();d.b.angularVelocity.setZero()})}
  function toW(e,y){const q=local(e);const v=new THREE.Vector3(q.u*2-1,-q.v*2+1,.5).unproject(cam);const dir=v.sub(cam.position).normalize();const t=(y-cam.position.y)/dir.y;return{x:cam.position.x+dir.x*t,z:cam.position.z+dir.z*t}}
  function toWorld(e){const p=toW(e,HOLD),t=ROT*Math.PI/180;return{x:limX(p.x-Math.sin(t)*2.6),z:limZ(p.z-Math.cos(t)*2.6)}}
+ function unkeep(){if(!keep)return;keep=null;D.forEach((d,k)=>{d.sc=0;if(k<n&&!inWorld[k]){world.addBody(d.b);inWorld[k]=true}})}
  function grab(p){
   if(!cupIn){world.addBody(cup);cupIn=true}
   cup.position.set(p.x,HOLD,p.z);cup.velocity.setZero();jolt=0;pv={x:0,z:0};
-  D.forEach((d,k)=>{if(k>=n)return;d.b.position.set(p.x+(n>1?(k?.85:-.85):0),HOLD-HY+DS/2+.05,p.z+(k?.3:-.3));d.b.velocity.setZero();
+  D.forEach((d,k)=>{if(k>=n||(keep&&keep[k]!=null))return;d.b.position.set(p.x+(n>1?(k?.85:-.85):0),HOLD-HY+DS/2+.05,p.z+(k?.3:-.3));d.b.velocity.setZero();
    const u=Math.random(),v=Math.random()*6.2832,w=Math.random()*6.2832,a=Math.sqrt(1-u),c=Math.sqrt(u);d.b.quaternion.set(a*Math.sin(v),a*Math.cos(v),c*Math.sin(w),c*Math.cos(w));d.b.angularVelocity.set(Math.random()*4-2,Math.random()*4-2,Math.random()*4-2)});
   target={x:p.x,z:p.z};samples=[{t:performance.now(),...target}];state='hold';
  }
@@ -1607,7 +1608,7 @@ function makeDice(THREE,CANNON){
   if(sp<7){state='weak';target=null;cup.velocity.setZero();$('msg').firstChild.textContent='Fraquinho! Agita e solta com mais força.';return}
   const k=Math.min(1,42/sp);v.x*=k;v.z*=k;
   world.removeBody(cup);cupIn=false;
-  D.slice(0,n).forEach(d=>{const b=d.b;b.velocity.set(v.x+(b.velocity.x-cup.velocity.x)*.5,3+sp*.08,v.z+(b.velocity.z-cup.velocity.z)*.5);b.angularVelocity.vadd(new CANNON.Vec3(v.z*.9,0,-v.x*.9),b.angularVelocity)});
+  D.slice(0,n).forEach((d,k)=>{if(keep&&keep[k]!=null)return;const b=d.b;b.velocity.set(v.x+(b.velocity.x-cup.velocity.x)*.5,3+sp*.08,v.z+(b.velocity.z-cup.velocity.z)*.5);b.angularVelocity.vadd(new CANNON.Vec3(v.z*.9,0,-v.x*.9),b.angularVelocity)});
   state='roll';still=0;t0=performance.now();cv.classList.remove('on');
  }
  // which die is under the finger (to roll it on the board before picking up)
@@ -1639,12 +1640,20 @@ function makeDice(THREE,CANNON){
   world.step(STEP);
   if(state==='settle'&&performance.now()-settleT>700){state='ready';render()}
   if(state==='roll'){
-   const slow=D.slice(0,n).every(d=>d.b.velocity.length()<.08&&d.b.angularVelocity.length()<.1);
-   still=slow?still+1:0;
-   if(still>60||performance.now()-t0>10000){
-    const r=D.slice(0,n).map(d=>readTop(d.b));
-    const bad=r.findIndex(x=>x.best<.8);
-    if(bad>=0&&performance.now()-t0<14000){const b=D[bad].b;b.velocity.set(0,6,0);b.angularVelocity.set(3,1,-3);still=0;return}
+   // a die that stops tilted (on a wall or on the other die) for 2 s is thrown again; the straight one keeps its number
+   const el=performance.now()-t0,act=D.slice(0,n).map((d,k)=>k).filter(k=>!(keep&&keep[k]!=null));let flat=0,bad=[];
+   for(const k of act){const b=D[k].b,st=b.velocity.length()<.08&&b.angularVelocity.length()<.1||(el>3500&&b.velocity.length()<.6&&b.angularVelocity.length()<1.5);
+    D[k].sc=st?(D[k].sc||0)+1:0;const top=readTop(b);
+    if(st&&top.best>=.9&&D[k].sc>45)flat++;else if((st&&top.best<.9&&D[k].sc>=480)||el>9000)bad.push(k)}
+   if(bad.length&&flat+bad.length===act.length){
+    keep=keep||[];D.slice(0,n).forEach((d,k)=>{d.sc=0;if(!bad.includes(k)&&keep[k]==null){keep[k]=readTop(d.b).v;if(inWorld[k]){world.removeBody(d.b);inWorld[k]=false}}});
+    state='ready';cpuPlan=null;
+    const m=$('msg');if(m&&m.firstChild)m.firstChild.textContent=bad.length>1?'🎲 Os dois dados ficaram tortos: lança outra vez os dois.':'🎲 Um dado ficou torto: lança outra vez só esse dado.';
+    if(human)cv.classList.add('on');else{const g=gen;setTimeout(()=>{if(g===gen&&state==='ready')dice.cpuThrow()},500)}
+    return}
+   if(flat===act.length){
+    const r=D.slice(0,n).map((d,k)=>keep&&keep[k]!=null?{v:keep[k],best:1}:readTop(d.b));
+    D.forEach((d,k)=>{d.sc=0;if(k<n&&!inWorld[k]){world.addBody(d.b);inWorld[k]=true}});keep=null;
     state='done';let vals=r.map(x=>x.v);
     // tutorial: the guided game chooses the numbers, and the dice turn to show them
     const rg=self.__rig&&self.__rig(n);
@@ -1668,8 +1677,8 @@ function makeDice(THREE,CANNON){
  return{
   resize(){dirty=8;return resize.apply(this,arguments)},
   busy(){return state==='hold'||state==='roll'||state==='weak'||state==='settle'},
-  idle(){dirty=8;gen++;if(state!=='idle'){state='idle';cpuPlan=null;roller=null;cv.classList.remove('on');if(cupIn){world.removeBody(cup);cupIn=false}}},
-  ready(s,nn,h){dirty=8;seat=s;human=h;state='ready';cpuPlan=null;roller=null;setN(nn);cv.classList.toggle('on',h);if(cupIn){world.removeBody(cup);cupIn=false}},
+  idle(){dirty=8;unkeep();gen++;if(state!=='idle'){state='idle';cpuPlan=null;roller=null;cv.classList.remove('on');if(cupIn){world.removeBody(cup);cupIn=false}}},
+  ready(s,nn,h){dirty=8;unkeep();seat=s;human=h;state='ready';cpuPlan=null;roller=null;setN(nn);cv.classList.toggle('on',h);if(cupIn){world.removeBody(cup);cupIn=false}},
   // the computer's throw: a different shake every time (place, rhythm, strength, length, direction)
   cpuThrow(){if(state!=='ready')return;const R=(a,b)=>a+Math.random()*(b-a),p=restSpot(seat,0),f=R(.5,.9);const st={x:limX(p.x*f+R(-1.5,1.5)),z:limZ(p.z*f+R(-1.5,1.5))};grab(st);
    const ang=Math.atan2(-st.z,-st.x)+R(-.7,.7),sp=R(18,40);
